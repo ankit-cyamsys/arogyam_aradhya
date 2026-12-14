@@ -11,7 +11,8 @@ export default function AdminMembers() {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
   const [kyc, setKyc] = useState(null); // {member, documents}
-  const [edit, setEdit] = useState(null); // {member_id, name, newPassword}
+  const [editName, setEditName] = useState(null); // {member_id, name}
+  const [resetPw, setResetPw] = useState(null); // {member_id, newPassword}
   const [busy, setBusy] = useState(false);
 
   const openKyc = async (id) => {
@@ -34,16 +35,23 @@ export default function AdminMembers() {
     else alert("Paid rank bonuses: " + data.paid.map((p) => `${p.name} ₹${p.bonus}`).join(", "));
     load();
   };
-  const saveEdit = async () => {
+  const saveEditName = async () => {
     setBusy(true);
     try {
-      if (edit.name.trim()) {
-        await api.put(`/admin/members/${edit.member_id}/name`, { name: edit.name.trim() });
-      }
-      if (edit.newPassword.trim()) {
-        await api.post(`/admin/members/${edit.member_id}/reset-password`, { new_password: edit.newPassword.trim() });
-      }
-      setEdit(null);
+      await api.put(`/admin/members/${editName.member_id}/name`, { name: editName.name.trim() });
+      setEditName(null);
+      load();
+    } catch (e) {
+      alert(e.friendlyMessage || e.response?.data?.detail || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveResetPw = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/admin/members/${resetPw.member_id}/reset-password`, { new_password: resetPw.newPassword.trim() });
+      setResetPw(null);
       load();
     } catch (e) {
       alert(e.friendlyMessage || e.response?.data?.detail || "Failed");
@@ -88,7 +96,8 @@ export default function AdminMembers() {
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button onClick={() => openKyc(m.member_id)} className="mr-2 text-herb-600 hover:underline">KYC</button>
-                  <button onClick={() => setEdit({ member_id: m.member_id, name: m.name, newPassword: "" })} className="mr-2 text-herb-600 hover:underline">Reset Password</button>
+                  <button onClick={() => setEditName({ member_id: m.member_id, name: m.name })} className="mr-2 text-herb-600 hover:underline">Edit Name</button>
+                  <button onClick={() => setResetPw({ member_id: m.member_id, newPassword: "" })} className="mr-2 text-herb-600 hover:underline">Reset Password</button>
                   {!m.is_active && !m.is_blocked && (
                     <button onClick={() => activate(m.member_id)} className="mr-2 font-semibold text-herb-600 hover:underline">Activate</button>
                   )}
@@ -144,37 +153,62 @@ export default function AdminMembers() {
         </div>
       )}
 
-      {edit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEdit(null)}>
+      {editName && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEditName(null)}>
           <div className="card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-herb-800">Reset Password · {edit.member_id}</h2>
-              <button onClick={() => setEdit(null)} className="text-2xl leading-none text-herb-400 hover:text-herb-700">×</button>
+              <h2 className="text-lg font-bold text-herb-800">Edit Name · {editName.member_id}</h2>
+              <button onClick={() => setEditName(null)} className="text-2xl leading-none text-herb-400 hover:text-herb-700">×</button>
             </div>
-            <div className="space-y-3">
-              <div>
-                <label className="label">Set New Password</label>
-                <input
-                  className="input"
-                  type="text"
-                  placeholder="Leave blank to keep current password"
-                  value={edit.newPassword}
-                  onChange={(e) => setEdit({ ...edit, newPassword: e.target.value })}
-                  autoFocus
-                />
-                <p className="mt-1 text-xs text-herb-400">
-                  A member's old password can never be shown — it's one-way encrypted and not stored anywhere in
-                  readable form, by us or anyone. Set a new one here (shown in plain text as you type) and tell it
-                  to the member. Min 6 characters.
-                </p>
-              </div>
-              <div>
-                <label className="label">Name</label>
-                <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-              </div>
+            <div>
+              <label className="label">Name</label>
+              <input
+                className="input"
+                value={editName.name}
+                onChange={(e) => setEditName({ ...editName, name: e.target.value })}
+                autoFocus
+              />
             </div>
-            <button onClick={saveEdit} disabled={busy} className="btn-primary mt-5 w-full">
-              {busy ? "Saving…" : "Save Changes"}
+            <button
+              onClick={saveEditName}
+              disabled={busy || !editName.name.trim()}
+              className="btn-primary mt-5 w-full"
+            >
+              {busy ? "Saving…" : "Save Name"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {resetPw && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setResetPw(null)}>
+          <div className="card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-herb-800">Reset Password · {resetPw.member_id}</h2>
+              <button onClick={() => setResetPw(null)} className="text-2xl leading-none text-herb-400 hover:text-herb-700">×</button>
+            </div>
+            <div>
+              <label className="label">Set New Password</label>
+              <input
+                className="input"
+                type="text"
+                placeholder="New password (min 6 characters)"
+                value={resetPw.newPassword}
+                onChange={(e) => setResetPw({ ...resetPw, newPassword: e.target.value })}
+                autoFocus
+              />
+              <p className="mt-1 text-xs text-herb-400">
+                A member's old password can never be shown — it's one-way encrypted and not stored anywhere in
+                readable form, by us or anyone. Set a new one here (shown in plain text as you type) and tell it
+                to the member.
+              </p>
+            </div>
+            <button
+              onClick={saveResetPw}
+              disabled={busy || resetPw.newPassword.trim().length < 6}
+              className="btn-primary mt-5 w-full"
+            >
+              {busy ? "Saving…" : "Reset Password"}
             </button>
           </div>
         </div>
